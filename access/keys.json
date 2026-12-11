@@ -33,6 +33,15 @@
       "active": true,
       "created": "2026-11-06",
       "maxDevices": 1
+    },
+    {
+      "id": "k_24d2ab05",
+      "name": "Tool Spine Preview for Art",
+      "note": "",
+      "hash": "2e3f7bb23536408bfa2cef9e9f678cb83ad5e650eae9fe28b1333c9629aac5f3",
+      "active": true,
+      "created": "2026-12-11",
+      "maxDevices": 5
     }
   ]
 }
