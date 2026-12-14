@@ -154,6 +154,7 @@ const frameCounter = document.getElementById('frame-counter');
 const bgColorEl = document.getElementById('bg-color');
 const bgTransparentEl = document.getElementById('bg-transparent');
 const skinSelectEl = document.getElementById('skin-select');
+const skinTitleEl = document.getElementById('skin-title');
 const scaleSliderEl = document.getElementById('scale-slider');
 const scaleNumberEl = document.getElementById('scale-number');
 const exportWEl = document.getElementById('export-w');
@@ -870,26 +871,52 @@ Checklist.onChange = () => renderAnimList();
 function updateToolbarHeight() {}
 
 // ---------------------------------------------------------------------------
-// Skin selector (Properties panel) — same "single focused instance" rule as the anim list,
-// since skins are read from a skeleton's own spineData and don't make sense applied in bulk
-// across differently-rigged instances.
+// Skin selector (Properties panel). One skeleton: its own skins. Several skeletons selected:
+// only the skin names they all have, and picking one switches every selected skeleton at once
+// (the skin counterpart of the shared animation list).
 // ---------------------------------------------------------------------------
-function updateSkinSelect() {
+function skinTargets() {
+  const sel = getSelectedInstances();
+  if (sel.length > 1) return sel;
   const inst = getFocusedInstance();
+  return inst ? [inst] : [];
+}
+
+function sharedSkinNames(targets) {
+  if (!targets.length) return [];
+  const rest = targets.slice(1).map(i => new Set(SpineStage.skinNames(i.spine)));
+  return SpineStage.skinNames(targets[0].spine).filter(n => rest.every(set => set.has(n)));
+}
+
+function updateSkinSelect() {
+  const targets = skinTargets();
+  const multi = targets.length > 1;
   skinSelectEl.innerHTML = '';
+  skinSelectEl.title = '';
+  if (skinTitleEl) skinTitleEl.textContent = multi ? `Skin · ${targets.length} skeleton` : 'Skin';
 
-  if (!inst) {
-    skinSelectEl.disabled = true;
-    return;
-  }
-
-  const names = SpineStage.skinNames(inst.spine);
+  const names = sharedSkinNames(targets);
   if (!names.length) {
+    if (multi) {
+      const opt = document.createElement('option');
+      opt.textContent = 'Không có skin trùng tên';
+      skinSelectEl.appendChild(opt);
+    }
     skinSelectEl.disabled = true;
     return;
   }
 
-  const current = SpineStage.currentSkin(inst.spine);
+  const currents = new Set(targets.map(i => SpineStage.currentSkin(i.spine)));
+  const current = currents.size === 1 ? [...currents][0] : null;
+  if (current === null || !names.includes(current)) {
+    // The selected skeletons are on different skins (or on one the others don't have).
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = '— đang khác nhau —';
+    opt.disabled = true;
+    opt.selected = true;
+    skinSelectEl.appendChild(opt);
+  }
   names.forEach(name => {
     const opt = document.createElement('option');
     opt.value = name;
@@ -897,16 +924,18 @@ function updateSkinSelect() {
     if (name === current) opt.selected = true;
     skinSelectEl.appendChild(opt);
   });
-  // Only one skin available (the common case: a skeleton with just "default") — still show it,
-  // but there's nothing to switch to, so disable the control.
-  skinSelectEl.disabled = names.length < 2;
+  if (multi) skinSelectEl.title = `Đổi skin cho cả ${targets.length} skeleton đang chọn (chỉ hiện skin trùng tên)`;
+  // Only one skin and everything is already on it (the common "default"-only case): nothing to switch.
+  skinSelectEl.disabled = names.length < 2 && current === names[0];
 }
 
 skinSelectEl.addEventListener('change', () => {
-  const inst = getFocusedInstance();
-  if (!inst) return;
+  const targets = skinTargets();
+  const name = skinSelectEl.value;
+  if (!targets.length || !name) return;
   pushUndoSnapshot();
-  SpineStage.setSkin(inst.spine, skinSelectEl.value);
+  targets.forEach(inst => SpineStage.setSkin(inst.spine, name));
+  updateSkinSelect();
   renderAnimList(); // checklist results depend on the skin's attachments
 });
 

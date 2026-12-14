@@ -1,3 +1,6 @@
+# v2.17.0
+- Chọn nhiều skeleton cùng lúc thì đổi được skin cho tất cả một lần, giống như chọn anim. Ô Skin chỉ hiện những skin trùng tên giữa các skeleton đang chọn.
+
 <!--
 Nội dung hiện trong bảng thông báo cập nhật của app.
 - Dòng tiêu đề phải là "# v<version>" trùng với "version" trong package.json.
