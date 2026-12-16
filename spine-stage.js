@@ -388,6 +388,72 @@ class SpineStage {
     this.overlayGfx.drawRect(left, top, w, h);
   }
 
+  // Mesh overlay (Properties > Mesh): every visible mesh attachment as its triangles (so the
+  // diagonal edges show too) with the hull outlined on top, and plain images as their quad.
+  // Same screen-space mapping as drawBones.
+  drawMesh(spine) {
+    const g = this.overlayGfx;
+    const sx = spine.scale.x * this.zoom, sy = spine.scale.y * this.zoom;
+    const { width, height } = this._viewportSize();
+    const ox = spine.position.x * this.zoom + width / 2 + this.panX;
+    const oy = spine.position.y * this.zoom + height / 2 + this.panY;
+    const TRI = 0xffa726, HULL = 0x35d0ff, QUAD = 0x6f9bff;
+    const wv = this._meshVerts || (this._meshVerts = []);
+    const seen = this._meshEdges || (this._meshEdges = new Set());
+    for (const slot of spine.skeleton.drawOrder) {
+      const att = slot.getAttachment ? slot.getAttachment() : slot.attachment;
+      if (!att || (slot.bone && slot.bone.active === false)) continue;
+      if (att.triangles && att.worldVerticesLength) {
+        const n = att.worldVerticesLength;
+        if (wv.length < n) wv.length = n;
+        att.computeWorldVertices(slot, 0, n, wv, 0, 2);
+        const tris = att.triangles, count = n >> 1;
+        seen.clear();
+        g.lineStyle({ width: 1, color: TRI, alpha: 0.75, native: true });
+        for (let i = 0; i + 2 < tris.length; i += 3) {
+          for (let e = 0; e < 3; e++) {
+            const a = tris[i + e], b = tris[i + (e + 1) % 3];
+            const key = a < b ? a * count + b : b * count + a;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            g.moveTo(ox + wv[a * 2] * sx, oy + wv[a * 2 + 1] * sy);
+            g.lineTo(ox + wv[b * 2] * sx, oy + wv[b * 2 + 1] * sy);
+          }
+        }
+        const hull = (att.hullLength || 0) >> 1;
+        if (hull >= 3) {
+          g.lineStyle({ width: 1, color: HULL, alpha: 0.95, native: true });
+          g.moveTo(ox + wv[0] * sx, oy + wv[1] * sy);
+          for (let i = 1; i < hull; i++) g.lineTo(ox + wv[i * 2] * sx, oy + wv[i * 2 + 1] * sy);
+          g.lineTo(ox + wv[0] * sx, oy + wv[1] * sy);
+        }
+      } else if (att.regionUVs === undefined && att.uvs && att.offset && att.width) {
+        if (wv.length < 8) wv.length = 8;
+        if (spine._rt42) {
+          att.computeWorldVertices(slot, wv, 0, 2);
+        } else {
+          // pixi-spine draws images as sprites and leaves the attachment's vertex offsets
+          // unset, so build the quad from the attachment's own placement on its bone.
+          const m = slot.bone.matrix;
+          const r = (att.rotation || 0) * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r);
+          const hw = att.width * (att.scaleX == null ? 1 : att.scaleX) / 2;
+          const hh = att.height * (att.scaleY == null ? 1 : att.scaleY) / 2;
+          const corners = [-hw, -hh, -hw, hh, hw, hh, hw, -hh];
+          for (let i = 0; i < 8; i += 2) {
+            const lx = corners[i] * cos - corners[i + 1] * sin + (att.x || 0);
+            const ly = corners[i] * sin + corners[i + 1] * cos + (att.y || 0);
+            wv[i] = lx * m.a + ly * m.c + m.tx;
+            wv[i + 1] = lx * m.b + ly * m.d + m.ty;
+          }
+        }
+        g.lineStyle({ width: 1, color: QUAD, alpha: 0.8, native: true });
+        g.moveTo(ox + wv[6] * sx, oy + wv[7] * sy);
+        for (let i = 0; i < 4; i++) g.lineTo(ox + wv[i * 2] * sx, oy + wv[i * 2 + 1] * sy);
+      }
+    }
+    g.lineStyle(0);
+  }
+
   // Bone overlay (Properties > Bone): every bone as a Spine-style kite from its joint to its
   // tip, zero-length bones as a small ring; `withNames` writes each bone's name at its joint. Drawn in screen space so it stays crisp at any zoom.
   drawBones(spine, withNames = false) {

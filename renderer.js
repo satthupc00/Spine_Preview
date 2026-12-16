@@ -2224,6 +2224,7 @@ function tick(now) {
       instances.forEach(inst => {
         try {
           inst.bounds = stage.worldBoundsOf(inst.spine);
+          if (showMesh) stage.drawMesh(inst.spine);
           if (showBones) stage.drawBones(inst.spine, showBoneNames);
           if (showBoxes && selection.includes(inst.id)) {
             stage.drawSelectionBox(inst.spine, inst.exportW, inst.exportH, strokeColor);
@@ -2246,6 +2247,7 @@ function tick(now) {
       seqLayers.forEach(layer => {
         try {
           layer._bounds = (layer.spine && layer.spine.visible) ? stage.worldBoundsOf(layer.spine) : null;
+          if (showMesh && layer.spine && layer.spine.visible) stage.drawMesh(layer.spine);
           if (showBones && layer.spine && layer.spine.visible) stage.drawBones(layer.spine, showBoneNames);
         } catch (e) {
           tickErrorOnce('seqbounds:' + layer.id, 'Lỗi khi tính bounds cho layer ' + layer.id, e);
@@ -2518,6 +2520,18 @@ window.addEventListener('keydown', ev => {
 }, true);
 
 // Properties > Bone: draw every skeleton's bones over the viewport (remembered).
+let showMesh = false;
+try { showMesh = localStorage.getItem('spv-show-mesh') === '1'; } catch (e) { /* default: hidden */ }
+const showMeshEl = document.getElementById('show-mesh');
+if (showMeshEl) {
+  showMeshEl.checked = showMesh;
+  showMeshEl.addEventListener('change', () => {
+    showMesh = showMeshEl.checked;
+    try { localStorage.setItem('spv-show-mesh', showMesh ? '1' : '0'); } catch (e) { /* not critical */ }
+    showMeshEl.blur(); // keep Space / D on playback
+  });
+}
+
 let showBones = false;
 try { showBones = localStorage.getItem('spv-show-bones') === '1'; } catch (e) { /* default: hidden */ }
 const showBonesEl = document.getElementById('show-bones');
