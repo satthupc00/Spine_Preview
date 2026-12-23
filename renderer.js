@@ -320,6 +320,12 @@ function renderJsonList() {
       verEl.className = 'json-ver' + (entry.spineData && entry.spineData._rt42 ? ' v42' : '');
       verEl.textContent = ver;
       verEl.title = ver ? 'Xuất từ Spine ' + SpineStage.dataVersion(entry.spineData) : '';
+      // Images the json uses that are not in the atlas: the file still opens, without them.
+      const missing = (entry.valid && entry.spineData._missingRegions) || [];
+      const warnEl = document.createElement('span');
+      warnEl.className = 'json-warn';
+      warnEl.textContent = `⚠ ${missing.length}`;
+      warnEl.title = `Atlas thiếu ${missing.length} ảnh mà json có dùng (các ảnh này sẽ không hiện):\n` + missing.slice(0, 30).join('\n') + (missing.length > 30 ? '\n…' : '');
       const xBtn = document.createElement('button');
       xBtn.type = 'button';
       xBtn.className = 'row-x';
@@ -332,7 +338,7 @@ function renderJsonList() {
         libSelection = [entry.key];
         deleteSelectedJson();
       });
-      item.append(nameEl, ...(ver ? [verEl] : []), xBtn);
+      item.append(nameEl, ...(missing.length ? [warnEl] : []), ...(ver ? [verEl] : []), xBtn);
       item.title = entry.jsonPath;
       item.dataset.key = entry.key;
       item.addEventListener('click', ev => {

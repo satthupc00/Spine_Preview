@@ -1442,6 +1442,7 @@ select:not(:disabled):hover, input[type="text"]:hover, input[type="number"]:not(
 .json-item { display: flex; align-items: center; gap: 6px; }
 .json-ver { flex: 0 0 auto; font-size: 10px; font-weight: 700; line-height: 1; padding: 3px 5px; border-radius: 4px; color: var(--text-dim); background: rgba(255, 255, 255, .06); font-variant-numeric: tabular-nums; }
 .json-ver.v42 { color: #7CC4FF; background: rgba(124, 196, 255, .12); }
+.json-warn { flex: 0 0 auto; font-size: 10px; font-weight: 700; line-height: 1; padding: 3px 5px; border-radius: 4px; color: #FFC061; background: rgba(255, 176, 60, .13); white-space: nowrap; }
 .json-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-x {
   flex: 0 0 auto;

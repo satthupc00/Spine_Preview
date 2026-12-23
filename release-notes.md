@@ -4,6 +4,11 @@ Nội dung hiện trong bảng thông báo cập nhật của app.
 - Bên dưới ghi các dòng muốn hiện cho người dùng.
 Nếu tiêu đề không khớp version hoặc chưa có nội dung, GitHub sẽ không build bản mới.
 -->
+# v2.19.0
+- Mở được file json của Spine 4.3, app tự nhận phiên bản
+- Atlas thiếu ảnh thì file 4.2 / 4.3 vẫn mở được, Json List hiện dấu ⚠ kèm số ảnh thiếu (rê chuột vào để xem tên)
+- Atlas quá lớn so với card màn hình thì tự thu nhỏ để vẫn hiện hình (file 4.2 / 4.3)
+
 # v2.18.0
 - Thêm ô Mesh ở Properties để xem lưới mesh trong khung nhìn, thấy cả các cạnh chéo của tam giác
 - Mục Background, Màu, Transparent chuyển xuống dưới hàng Mesh / Bone / Tên

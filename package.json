@@ -1,6 +1,6 @@
 {
   "name": "spine-preview",
-  "version": "2.18.0",
+  "version": "2.19.0",
   "description": "Preview & export tool for Spine 3.7.94 animation exports",
   "main": "main.js",
   "scripts": {
@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@esotericsoftware/spine-pixi-v7": "4.2",
+    "spine-pixi-v7-43": "npm:@esotericsoftware/spine-pixi-v7@4.3",
     "electron-updater": "^6.3.9",
     "pixi-spine": "^4.0.6",
     "pixi.js": "^7.4.3"

@@ -4,9 +4,9 @@
 // Everything Spine-specific — bone transform inherit modes, timeline semantics, additive/
 // multiply/screen blend, clipping attachments, weighted meshes, IK, deform — is handled by the
 // official Spine runtimes: pixi-spine for 3.7 … 4.1 json (it auto-detects the version), and
-// @esotericsoftware/spine-pixi-v7 (spine42.js) for 4.2 json, which adds physics. Which one a file
-// gets is decided from "skeleton.spine" in the json; a 4.2 instance carries `_rt42 = true` and the
-// same `spineData` / `skeleton` / `state` / `update(dt)` surface the rest of the app uses.
+// @esotericsoftware/spine-pixi-v7 (spine42.js) for 4.2 and 4.3 json. Which one a file gets is
+// decided from "skeleton.spine" in the json; a 4.2+ instance carries `_rt42 = true` (plus
+// `_rt43 = true` for 4.3, whose bones / slots keep their values in `appliedPose`) and the same `spineData` / `skeleton` / `state` / `update(dt)` surface the rest of the app uses.
 // This file only owns the *stage*: viewport, zoom/pan, per-instance placement, hit-testing,
 // selection overlay, bone overlay and PNG extraction.
 //
@@ -21,7 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const PIXI = require('pixi.js');
 const { Spine } = require('pixi-spine');
-const S42 = require('./spine42.js');
+const { S42, S43 } = require('./spine42.js');
 
 // NOTE ON Y AXIS: both runtimes already convert the skeleton's y-up space into PIXI's y-down
 // display space themselves (yDown), so the container must NOT be flipped again — doing that
@@ -34,6 +34,15 @@ function needsRuntime42(version) {
   const m = /^(\d+)\.(\d+)/.exec(String(version || ''));
   return !!m && (Number(m[1]) > 4 || (Number(m[1]) === 4 && Number(m[2]) >= 2));
 }
+
+function needsRuntime43(version) {
+  const m = /^(\d+)\.(\d+)/.exec(String(version || ''));
+  return !!m && (Number(m[1]) > 4 || (Number(m[1]) === 4 && Number(m[2]) >= 3));
+}
+
+// The object holding a bone's / slot's / constraint's current values: 4.3 splits it from the
+// object itself, older runtimes don't.
+function poseOf(obj) { return obj.appliedPose || obj; }
 
 function toAssetUrl(absolutePath) {
   const normalized = String(absolutePath).replace(/\\/g, '/');
@@ -123,7 +132,7 @@ class SpineStage {
     try { json = JSON.parse(fs.readFileSync(jsonPath, 'utf-8')); } catch (e) { /* pixi-spine reports it below */ }
     const version = json && json.skeleton && json.skeleton.spine;
     if (needsRuntime42(version)) {
-      const data42 = await SpineStage._loadSkeletonData42(json, atlasPath);
+      const data42 = await this._loadSkeletonData42(json, atlasPath, needsRuntime43(version));
       SpineStage._cache.set(jsonPath, data42);
       return data42;
     }
@@ -147,11 +156,12 @@ class SpineStage {
     return resource.spineData;
   }
 
-  // Spine 4.2: parse the atlas + json with the official runtime; page images go through
+  // Spine 4.2 / 4.3: parse the atlas + json with the official runtime; page images go through
   // PIXI.Assets (same spine-asset:// protocol), without createImageBitmap so premultiplied pages
   // keep their alpha mode.
-  static async _loadSkeletonData42(json, atlasPath) {
-    const atlas = new S42.TextureAtlas(fs.readFileSync(atlasPath, 'utf-8'));
+  async _loadSkeletonData42(json, atlasPath, is43) {
+    const RT = is43 ? S43 : S42;
+    const atlas = new RT.TextureAtlas(fs.readFileSync(atlasPath, 'utf-8'));
     const dir = path.dirname(atlasPath);
     PIXI.Assets.setPreferences({ preferCreateImageBitmap: false });
     try {
@@ -160,14 +170,52 @@ class SpineStage {
         if (PIXI.Assets.cache.has(src)) await PIXI.Assets.unload(src); // re-read an image edited since
         const texture = await PIXI.Assets.load({ src, data: { alphaMode: page.pma ? PIXI.ALPHA_MODES.PMA : PIXI.ALPHA_MODES.UNPACK } });
         if (!texture || !texture.baseTexture) throw new Error('Không tải được ảnh ' + page.name);
-        page.setTexture(S42.SpineTexture.from(texture.baseTexture));
+        page.setTexture(RT.SpineTexture.from(this._fitBaseTexture(texture.baseTexture)));
       }
     } finally {
       PIXI.Assets.setPreferences({ preferCreateImageBitmap: true });
     }
-    const data = new S42.SkeletonJson(new S42.AtlasAttachmentLoader(atlas)).readSkeletonData(json);
+    // Images the json uses but the atlas doesn't have: the runtimes refuse the whole file over one
+    // of them. Stand in a transparent region so the rest opens, and list them as a warning.
+    const missing = new Set();
+    let blank = null;
+    const realFind = atlas.findRegion.bind(atlas);
+    atlas.findRegion = name => {
+      const region = realFind(name);
+      if (region) return region;
+      missing.add(name);
+      if (!blank) {
+        const blankAtlas = new RT.TextureAtlas('blank\nsize:4,4\nfilter:Linear,Linear\nblank\nbounds:0,0,4,4\n');
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 4;
+        blankAtlas.pages[0].setTexture(RT.SpineTexture.from(new PIXI.BaseTexture(canvas)));
+        blank = blankAtlas.regions[0];
+      }
+      return blank;
+    };
+    const loader = new RT.AtlasAttachmentLoader(atlas);
+    const data = new RT.SkeletonJson(loader).readSkeletonData(json);
     data._rt42 = true;
+    data._rt43 = is43;
+    data._missingRegions = [...missing];
     return data;
+  }
+
+  // An atlas page larger than the graphics card accepts would draw as nothing: shrink it to fit.
+  // Region UVs come from the page size written in the .atlas, so they stay right.
+  _fitBaseTexture(baseTexture) {
+    const gl = this.app.renderer.gl;
+    const max = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 0;
+    const w = baseTexture.realWidth, h = baseTexture.realHeight;
+    if (!max || (w <= max && h <= max)) return baseTexture;
+    const k = max / Math.max(w, h);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.floor(w * k));
+    canvas.height = Math.max(1, Math.floor(h * k));
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(baseTexture.resource.source, 0, 0, canvas.width, canvas.height);
+    return new PIXI.BaseTexture(canvas, { alphaMode: baseTexture.alphaMode });
   }
 
   // Spine editor version the skeleton was exported from, e.g. "3.7.94" / "4.2.37".
@@ -207,9 +255,11 @@ class SpineStage {
   createSpine(spineData) {
     let spine;
     if (spineData._rt42) {
-      spine = new S42.Spine({ skeletonData: spineData, autoUpdate: false });
+      const RT = spineData._rt43 ? S43 : S42;
+      spine = new RT.Spine({ skeletonData: spineData, autoUpdate: false });
       spine.spineData = spineData; // same name pixi-spine uses
       spine._rt42 = true;
+      spine._rt43 = !!spineData._rt43;
     } else {
       spine = new Spine(spineData);
     }
@@ -312,9 +362,10 @@ class SpineStage {
     if (!root) return { x: spine.position.x, y: spine.position.y };
     // bone world coords are in the Spine display object's local space (already y-down); the
     // display object applies its own position + scale on top of that.
+    const pose = poseOf(root);
     return {
-      x: spine.position.x + root.worldX * spine.scale.x,
-      y: spine.position.y + root.worldY * spine.scale.y
+      x: spine.position.x + pose.worldX * spine.scale.x,
+      y: spine.position.y + pose.worldY * spine.scale.y
     };
   }
 
@@ -400,13 +451,15 @@ class SpineStage {
     const TRI = 0xffa726, HULL = 0x35d0ff, QUAD = 0x6f9bff;
     const wv = this._meshVerts || (this._meshVerts = []);
     const seen = this._meshEdges || (this._meshEdges = new Set());
-    for (const slot of spine.skeleton.drawOrder) {
-      const att = slot.getAttachment ? slot.getAttachment() : slot.attachment;
+    for (const slot of poseOf(spine.skeleton.drawOrder)) {
+      const slotPose = poseOf(slot);
+      const att = slotPose.getAttachment ? slotPose.getAttachment() : slotPose.attachment;
       if (!att || (slot.bone && slot.bone.active === false)) continue;
       if (att.triangles && att.worldVerticesLength) {
         const n = att.worldVerticesLength;
         if (wv.length < n) wv.length = n;
-        att.computeWorldVertices(slot, 0, n, wv, 0, 2);
+        if (spine._rt43) att.computeWorldVertices(spine.skeleton, slot, 0, n, wv, 0, 2);
+        else att.computeWorldVertices(slot, 0, n, wv, 0, 2);
         const tris = att.triangles, count = n >> 1;
         seen.clear();
         g.lineStyle({ width: 1, color: TRI, alpha: 0.75, native: true });
@@ -427,9 +480,11 @@ class SpineStage {
           for (let i = 1; i < hull; i++) g.lineTo(ox + wv[i * 2] * sx, oy + wv[i * 2 + 1] * sy);
           g.lineTo(ox + wv[0] * sx, oy + wv[1] * sy);
         }
-      } else if (att.regionUVs === undefined && att.uvs && att.offset && att.width) {
+      } else if (att.regionUVs === undefined && att.width && (spine._rt43 ? att.getOffsets : att.uvs && att.offset)) {
         if (wv.length < 8) wv.length = 8;
-        if (spine._rt42) {
+        if (spine._rt43) {
+          att.computeWorldVertices(slot, att.getOffsets(slotPose), wv, 0, 2);
+        } else if (spine._rt42) {
           att.computeWorldVertices(slot, wv, 0, 2);
         } else {
           // pixi-spine draws images as sprites and leaves the attachment's vertex offsets
@@ -466,9 +521,10 @@ class SpineStage {
     for (const bone of spine.skeleton.bones) {
       if (bone.active === false) continue; // 4.x: bone of a skin that is not applied
       // world x axis of the bone: pixi-spine keeps it in bone.matrix (a, b), spine-core in (a, c)
-      const ax = spine._rt42 ? bone.a : bone.matrix.a;
-      const ay = spine._rt42 ? bone.c : bone.matrix.b;
-      const x0 = ox + bone.worldX * sx, y0 = oy + bone.worldY * sy;
+      const pose = poseOf(bone);
+      const ax = spine._rt42 ? pose.a : bone.matrix.a;
+      const ay = spine._rt42 ? pose.c : bone.matrix.b;
+      const x0 = ox + pose.worldX * sx, y0 = oy + pose.worldY * sy;
       const len = bone.data.length || 0;
       const dx = ax * len * sx, dy = ay * len * sy;
       const px = Math.hypot(dx, dy);
@@ -524,8 +580,8 @@ class SpineStage {
       const s = spine.scale.x;
       const bones = spine.skeleton.bones;
       const root = bones.find(b => ((b.data && b.data.name) || '').toLowerCase() === 'root') || bones[0];
-      const rx = root ? root.worldX : 0;
-      const ry = root ? root.worldY : 0;
+      const rx = root ? poseOf(root).worldX : 0;
+      const ry = root ? poseOf(root).worldY : 0;
       // Root bone dead centre of the export canvas.
       spine.position.set(exportW / 2 - rx * s, exportH / 2 - ry * spine.scale.y);
 
@@ -586,8 +642,13 @@ class SpineStage {
   // afterwards or slots whose attachment doesn't exist in the new skin keep showing the old one.
   // update(0) then re-applies the current animation frame on top of the new attachments.
   static setSkin(spine, name) {
-    spine.skeleton.setSkinByName(name);
-    spine.skeleton.setSlotsToSetupPose();
+    if (spine._rt43) {
+      spine.skeleton.setSkin(name);
+      spine.skeleton.setupPoseSlots();
+    } else {
+      spine.skeleton.setSkinByName(name);
+      spine.skeleton.setSlotsToSetupPose();
+    }
     spine.update(0);
   }
 
@@ -635,12 +696,13 @@ class SpineStage {
   // the playhead used to be.
   static _applyPose(spine, physicsDt = 0) {
     if (!spine._rt42) { spine.update(0); return; }
+    const { Physics } = spine._rt43 ? S43 : S42;
     spine.update(0);
     if (physicsDt > 0) {
       spine.skeleton.update(physicsDt);
-      spine.skeleton.updateWorldTransform(S42.Physics.update);
+      spine.skeleton.updateWorldTransform(Physics.update);
     } else {
-      spine.skeleton.updateWorldTransform(S42.Physics.reset);
+      spine.skeleton.updateWorldTransform(Physics.reset);
     }
   }
 

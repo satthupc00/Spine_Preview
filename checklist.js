@@ -14,6 +14,7 @@ const Checklist = (() => {
   const STORE_KEY = 'spv-checklist';
   const MIX_BLEND_SETUP = 0;   // spine MixBlend.setup
   const MIX_DIRECTION_IN = 0;  // spine MixDirection.in
+  const MIX_FROM_SETUP_43 = 1; // spine 4.3 MixFrom.setup
   const MAX_DETAILS = 4;
 
   const defaults = { on: false, frameMatch: { enabled: true, filter: '' } };
@@ -42,19 +43,29 @@ const Checklist = (() => {
     const Skeleton = spine.skeleton.constructor;
     const sk = new Skeleton(spine.spineData);
     const skinName = spine.skeleton.skin && spine.skeleton.skin.name;
-    if (skinName) sk.setSkinByName(skinName);
-    sk.setToSetupPose();
-    anim.apply(sk, time, time, false, [], 1, MIX_BLEND_SETUP, MIX_DIRECTION_IN);
+    const v43 = !!spine._rt43; // 4.3 keeps the animated values in obj.pose
+    const val = o => (v43 ? o.pose : o);
+    if (v43) {
+      if (skinName) sk.setSkin(skinName);
+      sk.setupPose();
+      anim.apply(sk, time, time, false, [], 1, MIX_FROM_SETUP_43, false, false, false);
+    } else {
+      if (skinName) sk.setSkinByName(skinName);
+      sk.setToSetupPose();
+      anim.apply(sk, time, time, false, [], 1, MIX_BLEND_SETUP, MIX_DIRECTION_IN);
+    }
 
-    const snap = { bones: {}, slots: {}, drawOrder: sk.drawOrder.map(s => s.data.name).join('|'), constraints: {} };
-    sk.bones.forEach(b => {
-      snap.bones[b.data.name] = {
+    const snap = { bones: {}, slots: {}, drawOrder: val(sk.drawOrder).map(s => s.data.name).join('|'), constraints: {} };
+    sk.bones.forEach(bone => {
+      const b = val(bone);
+      snap.bones[bone.data.name] = {
         x: b.x, y: b.y, 'xoay': b.rotation, scaleX: b.scaleX, scaleY: b.scaleY, shearX: b.shearX, shearY: b.shearY
       };
     });
-    sk.slots.forEach(s => {
+    sk.slots.forEach(slot => {
+      const s = val(slot);
       const c = s.color, d = s.darkColor;
-      snap.slots[s.data.name] = {
+      snap.slots[slot.data.name] = {
         'màu': [c.r, c.g, c.b].map(fmt).join(','),
         alpha: c.a,
         'màu tối': d ? [d.r, d.g, d.b].map(fmt).join(',') : '',
@@ -75,6 +86,11 @@ const Checklist = (() => {
     });
     (sk.physicsConstraints || []).forEach(c => { // Spine 4.2
       snap.constraints['Physics "' + c.data.name + '"'] = { inertia: c.inertia, strength: c.strength, damping: c.damping, massInverse: c.massInverse, wind: c.wind, gravity: c.gravity, mix: c.mix };
+    });
+    (v43 ? sk.constraints : []).forEach(c => { // 4.3: one list for every constraint type
+      const p = c.pose, vals = {};
+      Object.keys(p).forEach(k => { if (typeof p[k] === 'number' || typeof p[k] === 'boolean') vals[k] = p[k]; });
+      snap.constraints['Constraint "' + c.data.name + '"'] = vals;
     });
     return snap;
   }
