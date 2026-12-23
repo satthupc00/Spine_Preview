@@ -1,5 +1,5 @@
 // Turns release-notes.md into build/release-notes.md for electron-builder (it ends up in
-// latest.yml, which is what the update dialog shows). Fails when the notes are not written for
+// latest.yml and on the GitHub release page; the app itself does not show it). Fails when the notes are not written for
 // the version in package.json, so a release never ships with old or missing notes.
 const fs = require('fs');
 const path = require('path');

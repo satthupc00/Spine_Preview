@@ -1,9 +1,12 @@
 <!--
-Nội dung hiện trong bảng thông báo cập nhật của app.
+Ghi chú trên trang Releases của GitHub (app không hiện nội dung này).
 - Dòng tiêu đề phải là "# v<version>" trùng với "version" trong package.json.
-- Bên dưới ghi các dòng muốn hiện cho người dùng.
+- Bên dưới ghi các dòng mô tả thay đổi.
 Nếu tiêu đề không khớp version hoặc chưa có nội dung, GitHub sẽ không build bản mới.
 -->
+# v2.20.0
+- Bỏ bảng thông báo khi có bản mới, chỉ còn nút Cập nhật trên thanh tiêu đề
+
 # v2.19.0
 - Mở được file json của Spine 4.3, app tự nhận phiên bản
 - Atlas thiếu ảnh thì file 4.2 / 4.3 vẫn mở được, Json List hiện dấu ⚠ kèm số ảnh thiếu (rê chuột vào để xem tên)

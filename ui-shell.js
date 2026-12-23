@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // App shell UI shared by every screen (Mondiro m-skill §2b, §5, §6.1):
-//   - header "latest" badge + icon-only update button (refresh-cw)
-//   - in-app update modal (never the OS dialog): notes, "Để sau", progress button
+//   - header "latest" badge + update button: icon only (refresh-cw) until there is a new version, then
+//     it grows a label with the download progress and finally "Cập nhật". No pop-up of any kind.
 //   - toast (bottom centre) and confirm modal (replaces window.confirm)
 //   - "Thả để mở" dashed overlay while files are dragged over a drop zone
 // Exposed as window.MondiroUI = { toast, confirm }.
@@ -16,7 +16,6 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   const ICON_REFRESH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>';
-  const ICON_SPARKLES = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>';
 
   const version = ipcRenderer.sendSync('get-app-version');
   document.documentElement.classList.add('electron');
@@ -86,10 +85,15 @@
   const updBtn = document.createElement('button');
   updBtn.type = 'button';
   updBtn.className = 'ibtn upd';
-  updBtn.innerHTML = ICON_REFRESH;
-  const setUpdBtn = (cls, tip) => {
-    updBtn.classList.remove('checking', 'ok', 'news', 'fail');
+  updBtn.innerHTML = ICON_REFRESH + '<span class="upd-label" hidden></span>';
+  const updLabel = updBtn.querySelector('.upd-label');
+  // `label` = text shown on the button itself (empty: icon only)
+  const setUpdBtn = (cls, tip, label = '') => {
+    updBtn.classList.remove('checking', 'ok', 'news', 'ready', 'fail');
     if (cls) updBtn.classList.add(cls);
+    updBtn.classList.toggle('labeled', !!label);
+    updLabel.hidden = !label;
+    updLabel.textContent = label;
     const t = 'Kiểm tra cập nhật' + (tip ? ' · ' + tip : '');
     updBtn.title = t;
     updBtn.setAttribute('aria-label', t);
@@ -97,81 +101,35 @@
   setUpdBtn(null, `đang dùng v${version}`);
   (document.getElementById('top-tools') || document.body).append(updBtn);
 
-  // ---- update modal ----
-  const upd = { state: 'idle', version: null, notes: [], percent: 0 };
-  let modal = null;
+  // ---- update state, shown on the button only ----
+  const upd = { state: 'idle', version: null, percent: 0 };
 
-  function renderModal() {
-    if (!modal) return;
-    modal.querySelector('.upd-title-text').textContent = `Có bản mới ${upd.version || ''}`;
-    const notesEl = modal.querySelector('.upd-notes');
-    notesEl.innerHTML = upd.notes.length
-      ? '<ul>' + upd.notes.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>'
-      : '<div class="upd-notes-empty">Bản cập nhật này không có ghi chú.</div>';
-    const go = modal.querySelector('.upd-go');
-    const label = go.querySelector('span');
-    go.classList.toggle('ready', upd.state === 'ready');
-    go.classList.toggle('failed', upd.state === 'error');
-    go.querySelector('.bar').style.width = (upd.state === 'downloading' ? upd.percent : upd.state === 'ready' ? 100 : 0) + '%';
-    if (upd.state === 'ready') label.textContent = 'Cập nhật ngay · khởi động lại';
-    else if (upd.state === 'error') label.textContent = 'Tải lỗi · thử lại';
-    else label.textContent = `Đang tải ${upd.percent || 0}%`;
-  }
-
-  function openModal() {
-    if (modal) { renderModal(); return; }
-    modal = document.createElement('div');
-    modal.className = 'upd-back';
-    modal.innerHTML = `<div class="upd-card" role="dialog" aria-modal="true" aria-labelledby="upd-title">
-      <div class="upd-title" id="upd-title">${ICON_SPARKLES}<span class="upd-title-text"></span></div>
-      <div class="upd-sub">Bạn đang dùng bản ${esc(version)}. Json đang mở và cài đặt được giữ nguyên khi cập nhật.</div>
-      <div class="upd-notes"></div>
-      <div class="upd-actions"><button class="upd-later">Để sau</button><button class="upd-go"><i class="bar"></i><span></span></button></div>
-    </div>`;
-    modal.querySelector('.upd-later').onclick = closeModal;
-    modal.querySelector('.upd-go').onclick = () => {
-      if (upd.state === 'ready') ipcRenderer.send('update-install');
-      else if (upd.state === 'error') { upd.state = 'downloading'; upd.percent = 0; renderModal(); ipcRenderer.send('update-retry'); }
-    };
-    modal.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); e.stopPropagation(); });
-    document.body.append(modal);
-    renderModal();
-    modal.querySelector('.upd-later').focus();
-  }
-  function closeModal() {
-    if (!modal) return;
-    const m = modal;
-    modal = null;
-    m.classList.add('closing');
-    setTimeout(() => m.remove(), 160);
+  function renderUpdate() {
+    if (upd.state === 'downloading') setUpdBtn('news', `đang tải bản ${upd.version || 'mới'}`, `Đang tải ${upd.percent}%`);
+    else if (upd.state === 'ready') setUpdBtn('ready', `bản ${upd.version || 'mới'} đã tải xong, bấm để cập nhật và khởi động lại app`, 'Cập nhật');
+    else if (upd.state === 'error') setUpdBtn('fail', 'tải bản mới bị lỗi, bấm để thử lại', 'Thử lại');
   }
 
   ipcRenderer.on('update-status', (_e, s) => {
     if (s.version) upd.version = s.version;
-    if (Array.isArray(s.notes)) upd.notes = s.notes;
     if (s.state === 'available') {
-      upd.state = 'downloading'; upd.percent = 0;
-      setLatest(false);
-      setUpdBtn('news', `có bản ${upd.version}, đang tải`);
-      openModal();
+      // the hourly check reports the same version again after it was downloaded
+      if (upd.state !== 'ready') { upd.state = 'downloading'; upd.percent = 0; }
     } else if (s.state === 'downloading') {
       upd.state = 'downloading'; upd.percent = s.percent || 0;
-      setLatest(false);
-      setUpdBtn('news', `đang tải bản ${upd.version || ''} ${upd.percent}%`);
     } else if (s.state === 'ready') {
       upd.state = 'ready';
-      setLatest(false);
-      setUpdBtn('news', `bản ${upd.version} đã tải xong, bấm để cập nhật`);
-      openModal();
     } else if (s.state === 'error') {
-      if (upd.state === 'downloading') { upd.state = 'error'; setUpdBtn('fail', 'tải bản mới bị lỗi, bấm để thử lại'); }
+      if (upd.state === 'downloading') upd.state = 'error';
     }
-    renderModal();
+    if (upd.state !== 'idle') setLatest(false);
+    renderUpdate();
   });
 
   updBtn.addEventListener('click', async () => {
-    // A download already running / finished: just bring the modal back.
-    if (upd.state === 'downloading' || upd.state === 'ready' || upd.state === 'error') { openModal(); return; }
+    if (upd.state === 'ready') { ipcRenderer.send('update-install'); return; }
+    if (upd.state === 'downloading') return;
+    if (upd.state === 'error') { upd.state = 'downloading'; upd.percent = 0; renderUpdate(); ipcRenderer.send('update-retry'); return; }
     if (updBtn.classList.contains('checking')) return;
     setUpdBtn('checking', 'đang kiểm tra…');
     let r;
@@ -185,9 +143,9 @@
       toast(`Đã là bản mới nhất (v${version})`);
     } else {
       setLatest(false);
-      setUpdBtn('news', `có bản ${r.version}`);
-      // Installed copies get 'available' from electron-updater and open the modal themselves;
-      // a dev run (npm start) can't download, so just say so.
+      // Installed copies get 'available' from electron-updater, which already set the button; a dev
+      // run (npm start) can't download, so just say so.
+      if (upd.state === 'idle') setUpdBtn('news', `có bản ${r.version}`);
       if (!r.canDownload) toast(`Có bản ${r.version} trên GitHub (bản chạy thử không tự cập nhật)`);
     }
   });

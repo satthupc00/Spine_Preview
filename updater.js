@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Auto update — installed copies check GitHub Releases of this repo (see "publish" in
 // package.json) at startup and every hour. A newer version is downloaded in the background while
-// the in-app update modal (ui-shell.js) shows the notes and progress; the user restarts from there,
+// the header update button (ui-shell.js) shows progress; the user clicks it to restart and update,
 // or it installs on the next quit. No OS dialogs.
 // Only works for copies installed with the Setup .exe (NSIS), not the portable .exe.
 // ---------------------------------------------------------------------------
@@ -58,14 +58,6 @@ ipcMain.handle('update-check-now', async () => {
   }
 });
 
-// Release notes -> list of lines for the modal (latest.yml gives plain text; the GitHub feed HTML).
-function notesToLines(notes) {
-  if (!notes) return [];
-  const raw = Array.isArray(notes) ? notes.map(n => n.note || '').join('\n') : String(notes);
-  return raw.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|li|h\d)>/gi, '\n').replace(/<[^>]+>/g, '')
-    .split('\n').map(l => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
-}
-
 function initUpdater(getWindow) {
   if (!app.isPackaged) return;
   const { autoUpdater } = require('electron-updater');
@@ -79,9 +71,9 @@ function initUpdater(getWindow) {
   };
   const install = () => autoUpdater.quitAndInstall(true, true);
 
-  autoUpdater.on('update-available', info => send({ state: 'available', version: info.version, notes: notesToLines(info.releaseNotes) }));
+  autoUpdater.on('update-available', info => send({ state: 'available', version: info.version }));
   autoUpdater.on('download-progress', p => send({ state: 'downloading', percent: Math.round(p.percent) }));
-  autoUpdater.on('update-downloaded', info => send({ state: 'ready', version: info.version, notes: notesToLines(info.releaseNotes) }));
+  autoUpdater.on('update-downloaded', info => send({ state: 'ready', version: info.version }));
   autoUpdater.on('error', err => {
     console.warn('[updater]', err && err.message);
     send({ state: 'error', message: err && err.message });
