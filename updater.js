@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
-// Auto update — installed copies check GitHub Releases of this repo (see "publish" in
-// package.json) at startup and every hour. A newer version is downloaded in the background while
+// Auto update — installed copies check the "pro" release of this repo (see "publish" in
+// package.json) at startup and every hour. The standard Spine Preview that customers have follows
+// the repo's "latest" release instead (v2.20.0), so nothing published here reaches them. A newer version is downloaded in the background while
 // the header update button (ui-shell.js) shows progress; the user clicks it to restart and update,
 // or it installs on the next quit. No OS dialogs.
 // Only works for copies installed with the Setup .exe (NSIS), not the portable .exe.
@@ -8,7 +9,7 @@
 const { app, ipcMain, net } = require('electron');
 
 const CHECK_EVERY_MS = 60 * 60 * 1000;
-const LATEST_YML = 'https://github.com/satthupc00/Spine_Preview/releases/latest/download/latest.yml';
+const LATEST_YML = 'https://github.com/satthupc00/Spine_Preview/releases/download/pro/latest.yml';
 
 function compareVersions(a, b) {
   const pa = a.split('.').map(Number);

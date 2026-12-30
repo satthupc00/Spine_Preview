@@ -28,6 +28,7 @@
     nokey: 'Nhập key kích hoạt mà Mondiro gửi cho bạn để bắt đầu dùng app.',
     invalid: 'Key không đúng. Kiểm tra lại hoặc liên hệ Mondiro.',
     revoked: 'Key của máy này đã bị thu hồi. Liên hệ Mondiro nếu cần dùng tiếp.',
+    notpro: 'Key này dùng cho bản Mondiro Spine Preview thường, chưa được mở bản Pro. Liên hệ Mondiro nếu bạn cần dùng bản Pro.',
     offline: 'Không kết nối được để kiểm tra key. Hãy kiểm tra mạng rồi thử lại.',
     full: 'Key này đã dùng đủ số máy cho phép, không đăng nhập thêm máy này được. Liên hệ Mondiro để gỡ bớt máy cũ.'
   };
@@ -40,7 +41,7 @@
   const lockOverlay = el('div', { id: 'lock-overlay' }, [
     el('div', { class: 'lock-card' }, [
       el('img', { class: 'lock-logo', src: 'build/icon.png', alt: '' }),
-      el('div', { class: 'lock-brand' }, [el('span', { class: 'brand-red', text: 'Mondiro' }), el('span', { class: 'brand-white', text: ' Spine Preview' })]),
+      el('div', { class: 'lock-brand' }, [el('span', { class: 'brand-red', text: 'Mondiro' }), el('span', { class: 'brand-white', text: ' Spine Preview Pro' })]),
       lockMsg,
       keyForm
     ]),
@@ -178,6 +179,7 @@
         ]),
         el('div', { class: 'admin-row-meta', text: [k.created, k.note].filter(Boolean).join(' · ') }),
         keyLine,
+        proSwitch(k),
         seatBlock(k)
       ]),
       el('button', {
@@ -193,6 +195,19 @@
         }
       })
     ]);
+  }
+
+  // "Được dùng bản Pro" switch: off = the key only opens the standard Spine Preview.
+  function proSwitch(k) {
+    const box = el('input', { type: 'checkbox' });
+    box.checked = k.pro === true;
+    box.addEventListener('change', () => {
+      const on = box.checked;
+      busy(async () => {
+        try { showList(await call('admin-set-pro', k.id, on)); } catch (e) { box.checked = !on; throw e; }
+      }, on ? `Key của ${k.name} giờ mở được bản Pro.` : `Key của ${k.name} chỉ còn mở được bản thường. Máy đang dùng Pro sẽ bị khóa trong khoảng 15–20 phút.`);
+    });
+    return el('label', { class: 'checkbox-label admin-pro', title: 'Tắt: key này chỉ mở được bản Spine Preview thường' }, [box, el('span', { text: 'Được dùng bản Pro' })]);
   }
 
   // "Máy: 2/3" line + expandable list of the machines using this key, with a limit field.
@@ -251,20 +266,22 @@
     const nameInput = el('input', { type: 'text', class: 'lock-input', placeholder: 'Tên đồng nghiệp' });
     const noteInput = el('input', { type: 'text', class: 'lock-input', placeholder: 'Ghi chú (không bắt buộc)' });
     const maxInput = el('input', { type: 'number', min: '0', max: '99', value: '1', class: 'lock-input', title: 'Số máy được dùng key này (0 = không giới hạn)' });
+    const proInput = el('input', { type: 'checkbox' });
     const addBtn = el('button', { class: 'primary-btn', text: '+ Tạo key mới' });
     addBtn.addEventListener('click', () => {
       const name = nameInput.value.trim();
       busy(async () => {
-        const { keys } = await call('admin-add', name, noteInput.value, Number(maxInput.value) || 0);
+        const { keys } = await call('admin-add', name, noteInput.value, Number(maxInput.value) || 0, proInput.checked);
         nameInput.value = '';
         noteInput.value = '';
         maxInput.value = '1';
+        proInput.checked = false;
         showList(keys);
       }, `Đã tạo key cho ${name}. Bấm "Hiện" hoặc "Copy" ở dòng của họ để lấy key.`);
     });
     listEl = el('div', { class: 'admin-list' }, [el('div', { class: 'admin-hint', text: 'Đang tải danh sách...' })]);
     adminBody.replaceChildren(
-      el('div', { class: 'admin-add' }, [nameInput, noteInput, el('label', { class: 'admin-add-max' }, [el('span', { text: 'Số máy' }), maxInput]), addBtn]),
+      el('div', { class: 'admin-add' }, [nameInput, noteInput, el('label', { class: 'admin-add-max' }, [el('span', { text: 'Số máy' }), maxInput]), el('label', { class: 'checkbox-label admin-pro', title: 'Key này mở được bản Pro (không tick: chỉ bản thường)' }, [proInput, el('span', { text: 'Bản Pro' })]), addBtn]),
       listEl,
       el('div', { class: 'admin-foot' }, [
         el('span', { class: 'admin-hint', text: 'Lưu ý: tên và ghi chú hiển thị công khai trên GitHub, key thì không.' }),

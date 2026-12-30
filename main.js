@@ -12,9 +12,10 @@ ipcMain.on('get-app-version', e => { e.returnValue = app.getVersion(); });
 // this is left unset. Must be called before `app` is ready, and must match build.appId in
 // package.json so a packaged build and a dev run are recognized as the same app.
 if (process.platform === 'win32') {
-  app.setAppUserModelId('com.mondiro.spinepreview');
+  app.setAppUserModelId('com.mondiro.spinepreviewpro');
 }
-app.setName('Spine Preview');
+app.setName('Spine Preview Pro'); // also decides the userData folder
+require('./first-run.js').copyFromStandard();
 
 // ---------------------------------------------------------------------------
 // spine-asset:// — a real hierarchical URL scheme pointing at files on disk.
@@ -99,7 +100,7 @@ function createWindow() {
     y: state.y,
     minWidth: MIN_WIDTH,
     minHeight: MIN_HEIGHT,
-    title: 'Mondiro Spine Preview',
+    title: 'Mondiro Spine Preview Pro',
     backgroundColor: '#1F2126',
     // No Windows title bar: the Mondiro header is the title bar (draggable, see .top in
     // styles.css) and the minimize / maximize / close buttons are drawn over its right end in the

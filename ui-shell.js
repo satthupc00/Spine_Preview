@@ -20,7 +20,7 @@
   const version = ipcRenderer.sendSync('get-app-version');
   document.documentElement.classList.add('electron');
   const nameEl = document.querySelector('.brand-name');
-  if (nameEl) nameEl.title = `Mondiro Spine Preview v${version}`;
+  if (nameEl) nameEl.title = `Mondiro Spine Preview Pro v${version}`;
 
   // ---- toast ----
   let toastTimer = null;

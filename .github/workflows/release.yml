@@ -1,6 +1,8 @@
-# Builds the Windows installer and publishes it as a GitHub Release whenever the version in
-# package.json changes on main. Installed apps pick the new release up automatically.
-name: Release
+# Builds the Spine Preview Pro installer and publishes it whenever the version in package.json
+# changes on main. Everything goes into ONE rolling pre-release tagged "pro"; installed Pro apps read
+# latest.yml from there. It must stay a pre-release: the standard Spine Preview that customers have
+# follows the repo's "latest" release (v2.20.0), and a pre-release can never become "latest".
+name: Release Pro
 
 on:
   push:
@@ -25,9 +27,9 @@ jobs:
         run: |
           VERSION=$(node -p "require('./package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if gh release view "v$VERSION" > /dev/null 2>&1; then
+          if gh release view pro --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "SpinePreviewPro-$VERSION-setup.exe"; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Release v$VERSION already exists, nothing to build."
+            echo "Pro v$VERSION already exists, nothing to build."
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
@@ -45,14 +47,24 @@ jobs:
       # Fails the build if release-notes.md isn't written for this version.
       - run: node scripts/release-notes.js
       # bash, not the default PowerShell, which mangles the -c.releaseInfo... argument
-      - run: npx electron-builder --win nsis --x64 --publish always -c.releaseInfo.releaseNotesFile=build/release-notes.md
+      - run: npx electron-builder --win nsis --x64 --publish never -c.releaseInfo.releaseNotesFile=build/release-notes.md
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      # Also put the notes on the GitHub release page; without a body the updater falls back to
-      # the commit message.
-      - run: gh release edit "v${{ needs.check.outputs.version }}" --notes-file build/release-notes.md
-        shell: bash
+      # latest.yml goes last, so installed apps never see a version whose installer isn't there yet.
+      - shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -e
+          TITLE="Spine Preview Pro v$VERSION"
+          if gh release view pro > /dev/null 2>&1; then
+            gh release edit pro --prerelease --title "$TITLE" --notes-file build/release-notes.md
+          else
+            gh release create pro --prerelease --latest=false --target "$GITHUB_SHA" --title "$TITLE" --notes-file build/release-notes.md
+          fi
+          gh release upload pro "dist/SpinePreviewPro-$VERSION-setup.exe" "dist/SpinePreviewPro-$VERSION-setup.exe.blockmap" --clobber
+          gh release upload pro dist/latest.yml --clobber
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" != "pro"

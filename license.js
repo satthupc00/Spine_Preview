@@ -10,6 +10,8 @@
 //   - keeps working offline for up to OFFLINE_GRACE_DAYS since its last successful check,
 //   - when its key has a machine limit (maxDevices), signs this machine in to the key's seat list
 //     in Firestore; the earliest maxDevices machines may use it, any other gets reason 'full'.
+// The list is shared with the standard Spine Preview; this Pro app only accepts keys with pro:true
+// (reason 'notpro' otherwise), which the standard app ignores.
 //
 // The owner manages the list from the Admin panel inside the app. Admin logs in with a GitHub
 // token that can write to the repo; edits are committed straight to access/keys.json through the
@@ -207,6 +209,10 @@ async function checkAccess() {
   }
 
   const entry = keys.find(k => k.hash === hashKey(store.key));
+  if (entry && entry.active !== false && entry.pro !== true) {
+    writeJson(licenseFile(), { ...store, lastOkAt: 0 });
+    return (lastStatus = { ok: false, reason: 'notpro' });
+  }
   if (entry && entry.active !== false) {
     let seat;
     try {
@@ -239,6 +245,7 @@ async function activate(key) {
   const entry = keys.find(k => k.hash === hashKey(key));
   if (!entry) return { ok: false, reason: 'invalid' };
   if (entry.active === false) return { ok: false, reason: 'revoked' };
+  if (entry.pro !== true) return { ok: false, reason: 'notpro' };
   let seat;
   try { seat = await claimSeat(entry); } catch (e) { return { ok: false, reason: 'offline' }; }
   if (!seat.ok) return seat;
@@ -376,6 +383,17 @@ async function adminSetMax(id, maxDevices) {
   return withSeats(data.keys);
 }
 
+// May this key open the Pro app? (the standard app accepts it either way)
+async function adminSetPro(id, pro) {
+  const admin = requireToken();
+  const data = await editRemoteList(admin.token, `Access: ${pro ? 'mở' : 'tắt'} bản Pro cho key ${id}`, d => {
+    const k = d.keys.find(x => x.id === id);
+    if (!k) throw new Error('Không tìm thấy key này nữa.');
+    if (pro) k.pro = true; else delete k.pro;
+  });
+  return withSeats(data.keys);
+}
+
 async function adminRemoveDevice(keyId, devId) {
   const admin = requireToken();
   if (!seatsOn()) throw new Error('Chưa kết nối Firebase.');
@@ -384,7 +402,7 @@ async function adminRemoveDevice(keyId, devId) {
   return withSeats(data.keys);
 }
 
-async function adminAdd(name, note, maxDevices) {
+async function adminAdd(name, note, maxDevices, pro) {
   const admin = requireToken();
   name = String(name || '').trim();
   if (!name) throw new Error('Hãy nhập tên người dùng.');
@@ -394,7 +412,8 @@ async function adminAdd(name, note, maxDevices) {
     d.keys.push({
       id, name, note: String(note || '').trim(), hash: hashKey(key), active: true,
       created: new Date().toISOString().slice(0, 10),
-      ...(parseMax(maxDevices) ? { maxDevices: parseMax(maxDevices) } : {})
+      ...(parseMax(maxDevices) ? { maxDevices: parseMax(maxDevices) } : {}),
+      ...(pro ? { pro: true } : {})
     });
   });
   rememberKey(id, key);
@@ -452,7 +471,8 @@ function initLicense(getWindow) {
   handle('admin-login', token => adminLogin(token));
   handle('admin-logout', () => { adminLogout(); return checkAccess(); });
   handle('admin-list', () => adminList());
-  handle('admin-add', (name, note, max) => adminAdd(name, note, max));
+  handle('admin-add', (name, note, max, pro) => adminAdd(name, note, max, pro));
+  handle('admin-set-pro', (id, pro) => adminSetPro(id, pro));
   handle('admin-set-max', (id, max) => adminSetMax(id, max));
   handle('admin-remove-device', (keyId, devId) => adminRemoveDevice(keyId, devId));
   handle('admin-seats-on', () => seatsOn());

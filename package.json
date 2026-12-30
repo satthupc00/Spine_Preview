@@ -1,6 +1,6 @@
 {
-  "name": "spine-preview",
-  "version": "2.20.0",
+  "name": "spine-preview-pro",
+  "version": "3.0.0",
   "description": "Preview & export tool for Spine 3.7.94 animation exports",
   "main": "main.js",
   "scripts": {
@@ -22,8 +22,8 @@
   },
   "author": "Mondiro",
   "build": {
-    "appId": "com.mondiro.spinepreview",
-    "productName": "Spine Preview",
+    "appId": "com.mondiro.spinepreviewpro",
+    "productName": "Spine Preview Pro",
     "copyright": "Powered by Mondiro",
     "directories": {
       "output": "dist",
@@ -34,6 +34,7 @@
       "renderer.js",
       "spine-stage.js",
       "spine42.js",
+      "first-run.js",
       "ui-shell.js",
       "checklist.js",
       "layer-order.js",
@@ -73,29 +74,27 @@
           ]
         }
       ],
-      "artifactName": "SpinePreview-${version}-portable.${ext}",
+      "artifactName": "SpinePreviewPro-${version}-portable.${ext}",
       "icon": "build/icon.ico"
     },
     "nsis": {
-      "artifactName": "SpinePreview-${version}-setup.${ext}",
+      "artifactName": "SpinePreviewPro-${version}-setup.${ext}",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Spine Preview"
+      "shortcutName": "Spine Preview Pro"
     },
     "portable": {
-      "artifactName": "SpinePreview-${version}-portable.${ext}",
+      "artifactName": "SpinePreviewPro-${version}-portable.${ext}",
       "unicode": true
     },
     "compression": "maximum",
     "publish": [
       {
-        "provider": "github",
-        "owner": "satthupc00",
-        "repo": "Spine_Preview",
-        "releaseType": "release"
+        "provider": "generic",
+        "url": "https://github.com/satthupc00/Spine_Preview/releases/download/pro"
       }
     ]
   }

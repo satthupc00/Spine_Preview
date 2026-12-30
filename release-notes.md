@@ -4,6 +4,10 @@ Ghi chú trên trang Releases của GitHub (app không hiện nội dung này).
 - Bên dưới ghi các dòng mô tả thay đổi.
 Nếu tiêu đề không khớp version hoặc chưa có nội dung, GitHub sẽ không build bản mới.
 -->
+# v3.0.0
+- Spine Preview Pro: app riêng, cài song song với Spine Preview và tự cập nhật riêng
+- Update Administrator
+
 # v2.20.0
 - Bỏ bảng thông báo khi có bản mới, chỉ còn nút Cập nhật trên thanh tiêu đề
 
