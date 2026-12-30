@@ -19,6 +19,7 @@ Công cụ desktop (Windows) để xem trước và xuất animation từ **Spin
 
 - Xem trước animation Spine 3.7.94, 4.2 và 4.3, kể cả physics (json + atlas + png)
 - Bật ô Bone trong Properties để xem bone trong khung nhìn
+- Mở bộ json có nhiều ảnh PNG, bật/tắt **Premultiply alpha** ở mục Texture
 - **Sequencer**: xếp nhiều animation theo timeline, mixer anim giữa các clip
 - **Loop / Loop Locally**: mỗi layer tự lặp danh sách anim của nó (giống prefab trong engine game)
 - Thanh scrub có nút Play/Stop, hiển thị thời gian theo **Frame** hoặc **Giây**

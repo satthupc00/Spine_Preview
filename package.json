@@ -1,6 +1,6 @@
 {
   "name": "spine-preview-pro",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Preview & export tool for Spine 3.7.94 animation exports",
   "main": "main.js",
   "scripts": {

@@ -20,7 +20,15 @@
 const fs = require('fs');
 const path = require('path');
 const PIXI = require('pixi.js');
-const { Spine } = require('pixi-spine');
+const { Spine, TextureAtlas } = require('pixi-spine');
+// Json readers by version; all of them are part of pixi-spine.
+const { detectSpineVersion, SPINE_VERSION } = require('@pixi-spine/loader-uni');
+const JSON_RUNTIMES = {
+  [SPINE_VERSION.VER37]: require('@pixi-spine/runtime-3.7'),
+  [SPINE_VERSION.VER38]: require('@pixi-spine/runtime-3.8'),
+  [SPINE_VERSION.VER40]: require('@pixi-spine/runtime-4.1'),
+  [SPINE_VERSION.VER41]: require('@pixi-spine/runtime-4.1')
+};
 const { S42, S43 } = require('./spine42.js');
 
 // NOTE ON Y AXIS: both runtimes already convert the skeleton's y-up space into PIXI's y-down
@@ -123,13 +131,8 @@ class SpineStage {
     const cached = SpineStage._cache.get(jsonPath);
     if (cached) return cached;
 
-    if (!SpineStage._prefsApplied) {
-      SpineStage._prefsApplied = true;
-      PIXI.Assets.setPreferences({ preferWorkers: false, crossOrigin: 'anonymous' });
-    }
-
     let json = null;
-    try { json = JSON.parse(fs.readFileSync(jsonPath, 'utf-8')); } catch (e) { /* pixi-spine reports it below */ }
+    try { json = JSON.parse(fs.readFileSync(jsonPath, 'utf-8')); } catch (e) { /* reported below */ }
     const version = json && json.skeleton && json.skeleton.spine;
     if (needsRuntime42(version)) {
       const data42 = await this._loadSkeletonData42(json, atlasPath, needsRuntime43(version));
@@ -137,43 +140,42 @@ class SpineStage {
       return data42;
     }
 
-    const resource = await PIXI.Assets.load({
-      src: toAssetUrl(jsonPath),
-      data: { spineAtlasFile: toAssetUrl(atlasPath) }
+    // The page images are loaded first and handed to pixi-spine ready to draw, so a skeleton can
+    // never show up without its art.
+    const atlasText = fs.readFileSync(atlasPath, 'utf-8');
+    const textures = new Map();
+    let spineAtlas = null;
+    const names = SpineStage.atlasPageNames(atlasText);
+    for (const name of names) textures.set(name, await SpineStage._loadPage(path.join(path.dirname(atlasPath), name)));
+    await new Promise((resolve, reject) => {
+      spineAtlas = new TextureAtlas(atlasText, (name, done) => done(textures.get(name) || null), ok => (ok ? resolve() : reject(new Error('Không đọc được atlas'))));
     });
-    if (!resource || !resource.spineData) throw new Error('Không tạo được spineData từ json/atlas');
+    // Parsed directly, not through PIXI.Assets: that remembers the options of the first load and
+    // would quietly load the images a second time by itself.
+    if (!json) throw new Error('File json không hợp lệ');
+    const RT = JSON_RUNTIMES[detectSpineVersion(String(version || ''))];
+    if (!RT) throw new Error(`Chưa hỗ trợ Spine ${version || '(không rõ phiên bản)'}`);
+    const spineData = new RT.SkeletonJson(new RT.AtlasAttachmentLoader(spineAtlas)).readSkeletonData(json);
+    // Atlases exported before Spine 4 don't say whether they are premultiplied: read it off the pixels.
+    const pages = [...textures.values()];
+    const flagged = spineAtlas.pages.some(p => p.pma);
+    SpineStage._initPma(spineData, pages, flagged || (!/^\s*pma\s*:/m.test(atlasText) && SpineStage._looksPremultiplied(pages)));
 
-    // Defensive wait: on some runs (more often with a large atlas page like a big FX/UI sheet),
-    // PIXI.Assets.load() above has been observed to resolve before every atlas page's texture has
-    // actually finished uploading. At that point the skeleton METADATA is already fully valid —
-    // which is why the Json List entry, Anim List and Skin dropdown all populate normally — but
-    // the GPU texture behind it isn't ready yet, so nothing ever paints on the canvas and nothing
-    // throws to explain why. Waiting here for every page to report ready (or time out) turns that
-    // into either working art or a clear error instead of a silently blank preview.
-    await SpineStage._waitForAtlasTextures(resource.spineAtlas);
-
-    SpineStage._cache.set(jsonPath, resource.spineData);
-    return resource.spineData;
+    SpineStage._cache.set(jsonPath, spineData);
+    return spineData;
   }
 
-  // Spine 4.2 / 4.3: parse the atlas + json with the official runtime; page images go through
-  // PIXI.Assets (same spine-asset:// protocol), without createImageBitmap so premultiplied pages
-  // keep their alpha mode.
+  // Spine 4.2 / 4.3: parse the atlas + json with the official runtime; page images come from
+  // _loadPage.
   async _loadSkeletonData42(json, atlasPath, is43) {
     const RT = is43 ? S43 : S42;
     const atlas = new RT.TextureAtlas(fs.readFileSync(atlasPath, 'utf-8'));
     const dir = path.dirname(atlasPath);
-    PIXI.Assets.setPreferences({ preferCreateImageBitmap: false });
-    try {
-      for (const page of atlas.pages) {
-        const src = toAssetUrl(path.join(dir, page.name));
-        if (PIXI.Assets.cache.has(src)) await PIXI.Assets.unload(src); // re-read an image edited since
-        const texture = await PIXI.Assets.load({ src, data: { alphaMode: page.pma ? PIXI.ALPHA_MODES.PMA : PIXI.ALPHA_MODES.UNPACK } });
-        if (!texture || !texture.baseTexture) throw new Error('Không tải được ảnh ' + page.name);
-        page.setTexture(RT.SpineTexture.from(this._fitBaseTexture(texture.baseTexture)));
-      }
-    } finally {
-      PIXI.Assets.setPreferences({ preferCreateImageBitmap: true });
+    const pages = [];
+    for (const page of atlas.pages) {
+      const baseTexture = this._fitBaseTexture(await SpineStage._loadPage(path.join(dir, page.name)));
+      page.setTexture(RT.SpineTexture.from(baseTexture));
+      pages.push(baseTexture);
     }
     // Images the json uses but the atlas doesn't have: the runtimes refuse the whole file over one
     // of them. Stand in a transparent region so the rest opens, and list them as a warning.
@@ -198,7 +200,72 @@ class SpineStage {
     data._rt42 = true;
     data._rt43 = is43;
     data._missingRegions = [...missing];
+    SpineStage._initPma(data, pages, atlas.pages.some(p => p.pma));
     return data;
+  }
+
+  // Image file names of an atlas, in order: the first line, and every line after an empty one.
+  static atlasPageNames(text) {
+    const names = [];
+    let start = true;
+    text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).forEach(line => {
+      if (!line.trim()) { start = true; return; }
+      if (start) names.push(line.trim());
+      start = false;
+    });
+    return names;
+  }
+
+  // One atlas page, always read fresh from disk (the query only defeats caching). It stays an
+  // <img>, not an ImageBitmap: a bitmap has "premultiplied or not" baked in, and the Premultiply
+  // alpha switch has to change that later.
+  static async _loadPage(filePath) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = `${toAssetUrl(filePath)}?v=${(SpineStage._pageSeq = (SpineStage._pageSeq || 0) + 1)}`;
+    try { await img.decode(); } catch (e) { throw new Error('Không tải được ảnh ' + path.basename(filePath)); }
+    return new PIXI.BaseTexture(new PIXI.ImageResource(img, { createBitmap: false }));
+  }
+
+  // ---- premultiplied alpha -------------------------------------------------
+  // On = the PNGs already have their colour multiplied by alpha, so upload them as they are;
+  // off = straight alpha, multiplied while uploading. Belongs to the json (all its pages).
+  static _initPma(spineData, pages, on) {
+    spineData._pages = pages;
+    spineData._pmaAuto = on;
+    SpineStage.setPma(spineData, on);
+  }
+
+  static setPma(spineData, on) {
+    spineData._pma = !!on;
+    spineData._pages.forEach(bt => {
+      bt.alphaMode = on ? PIXI.ALPHA_MODES.PMA : PIXI.ALPHA_MODES.UNPACK;
+      bt.update(); // upload again
+    });
+  }
+
+  // In a premultiplied image no colour channel can exceed alpha; in a straight one nearly every
+  // soft edge breaks that. Looks at up to 1024x1024 samples per page.
+  static _looksPremultiplied(pages) {
+    let soft = 0, broken = 0;
+    for (const bt of pages) {
+      const w = bt.realWidth, h = bt.realHeight;
+      const k = Math.min(1, 1024 / Math.max(w, h));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(w * k));
+      canvas.height = Math.max(1, Math.round(h * k));
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.imageSmoothingEnabled = false; // real pixels, no blends of neighbours
+      ctx.drawImage(bt.resource.source, 0, 0, canvas.width, canvas.height);
+      const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      for (let i = 0; i < d.length; i += 4) {
+        const al = d[i + 3];
+        if (al < 24 || al > 231) continue;
+        soft++;
+        if (Math.max(d[i], d[i + 1], d[i + 2]) > al + 12) broken++;
+      }
+    }
+    return soft >= 100 && broken <= soft * 0.002;
   }
 
   // An atlas page larger than the graphics card accepts would draw as nothing: shrink it to fit.
@@ -215,7 +282,7 @@ class SpineStage {
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(baseTexture.resource.source, 0, 0, canvas.width, canvas.height);
-    return new PIXI.BaseTexture(canvas, { alphaMode: baseTexture.alphaMode });
+    return new PIXI.BaseTexture(canvas);
   }
 
   // Spine editor version the skeleton was exported from, e.g. "3.7.94" / "4.2.37".
@@ -223,32 +290,8 @@ class SpineStage {
     return (spineData && spineData.version) || '';
   }
 
-  static _waitForAtlasTextures(atlas, timeoutMs = 8000) {
-    const pages = (atlas && atlas.pages) || [];
-    const pending = pages.filter(p => p.baseTexture && !p.baseTexture.valid && !p.baseTexture.destroyed);
-    if (!pending.length) return Promise.resolve();
-    return Promise.all(pending.map(page => new Promise((resolve) => {
-      const bt = page.baseTexture;
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        bt.off('loaded', finish);
-        bt.off('error', finish);
-        clearTimeout(timer);
-        resolve();
-      };
-      bt.on('loaded', finish);
-      bt.on('error', finish);
-      // Never block the load forever if something upstream never fires either event — worst
-      // case we proceed with whatever state the texture is in, same as before this guard existed.
-      const timer = setTimeout(finish, timeoutMs);
-    })));
-  }
-
   static forgetSkeletonData(jsonPath) {
     if (SpineStage._cache) SpineStage._cache.delete(jsonPath);
-    try { PIXI.Assets.unload(toAssetUrl(jsonPath)); } catch (e) { /* not loaded — fine */ }
   }
 
   // ---- instances ----------------------------------------------------------

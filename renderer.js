@@ -12,21 +12,6 @@ function fileExists(p) {
   try { return fs.existsSync(p); } catch (e) { return false; }
 }
 
-// We no longer parse the atlas ourselves (pixi-spine does that) — we only need the page image
-// filenames, to enforce the "exactly 1 atlas page" rule and to report a missing .png by name.
-// In the libGDX format a page header is a non-indented line naming an image file; every region
-// and property line is indented or contains a colon.
-function listAtlasPages(text) {
-  const pages = [];
-  text.split(/\r\n|\r|\n/).forEach(line => {
-    if (!line || line.startsWith(' ') || line.startsWith('\t')) return;
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.includes(':')) return;
-    if (/\.(png|jpg|jpeg|webp)$/i.test(trimmed)) pages.push(trimmed);
-  });
-  return pages;
-}
-
 // Expands a list of dropped paths (files and/or folders) into the .json files they contain.
 // Folders are walked recursively (all sub-folders), files are kept only if they end in .json.
 function collectJsonPaths(paths) {
@@ -78,14 +63,11 @@ async function processJsonFile(jsonPath) {
     return entry;
   }
 
-  const pages = listAtlasPages(atlasText);
-  if (pages.length !== 1) {
-    entry.error = `File ${baseName}.json có nhiều hơn 1 atlas`;
-    library.set(key, entry);
-    return entry;
-  }
-  if (!fileExists(path.join(folder, pages[0]))) {
-    entry.error = `Thiếu file ảnh ${pages[0]}`;
+  // An atlas can spread over several images; every one of them has to be there.
+  const pages = SpineStage.atlasPageNames(atlasText);
+  const missingPages = pages.filter(name => !fileExists(path.join(folder, name)));
+  if (!pages.length || missingPages.length) {
+    entry.error = pages.length ? `Thiếu file ảnh ${missingPages.join(', ')}` : `File ${baseName}.atlas không có ảnh nào`;
     library.set(key, entry);
     return entry;
   }
@@ -946,12 +928,51 @@ skinSelectEl.addEventListener('change', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Texture (Properties panel): the images behind the selection and their "Premultiply alpha" switch.
+// It belongs to the json, so every skeleton made from the same json changes together. In the
+// Sequencer it follows the selected layer.
+// ---------------------------------------------------------------------------
+const pmaEl = document.getElementById('tex-pma');
+const texInfoEl = document.getElementById('tex-info');
+
+function textureTargets() {
+  let spines;
+  if (activeTab === 'sequencer') {
+    const layer = seqLayers.find(l => l.id === seqSelectedLayerId) || (seqLayers.length === 1 ? seqLayers[0] : null);
+    spines = layer && layer.spine ? [layer.spine] : [];
+  } else {
+    spines = skinTargets().map(i => i.spine);
+  }
+  return [...new Set(spines.map(s => s.spineData))].filter(d => d && d._pages);
+}
+
+function updateTextureCard() {
+  const datas = textureTargets();
+  const on = datas.filter(d => d._pma).length;
+  pmaEl.disabled = !datas.length;
+  pmaEl.parentElement.classList.toggle('disabled', !datas.length);
+  pmaEl.checked = datas.length > 0 && on === datas.length;
+  pmaEl.indeterminate = on > 0 && on < datas.length;
+  const pages = datas.flatMap(d => d._pages);
+  const sizes = [...new Set(pages.map(b => `${b.realWidth}×${b.realHeight}`))];
+  texInfoEl.textContent = pages.length ? `${pages.length} ảnh · ${sizes.slice(0, 2).join(', ')}${sizes.length > 2 ? '…' : ''}` : 'Chọn skeleton để xem';
+  texInfoEl.title = pages.map((b, i) => `Ảnh ${i + 1}: ${b.realWidth}×${b.realHeight}`).join('\n');
+}
+
+pmaEl.addEventListener('change', () => {
+  textureTargets().forEach(d => SpineStage.setPma(d, pmaEl.checked));
+  updateTextureCard();
+  pmaEl.blur(); // keep Space / D on playback
+});
+
+// ---------------------------------------------------------------------------
 // Properties panel
 // ---------------------------------------------------------------------------
 function updatePropertiesFromSelection() {
   const sel = getSelectedInstances();
   renderAnimList();
   updateSkinSelect();
+  updateTextureCard();
 
   if (sel.length === 0) {
     scaleSliderEl.disabled = true;
@@ -1480,6 +1501,7 @@ blendFramesEl.addEventListener('change', () => {
 });
 
 function renderSeqAnimList() {
+  updateTextureCard();
   seqAnimListEl.innerHTML = '';
   const layer = seqLayers.find(l => l.id === seqSelectedLayerId);
   if (!layer) return;
