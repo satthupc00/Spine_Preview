@@ -1,6 +1,6 @@
 {
   "name": "spine-preview",
-  "version": "2.20.0",
+  "version": "2.20.1",
   "description": "Preview & export tool for Spine 3.7.94 animation exports",
   "main": "main.js",
   "scripts": {
@@ -23,7 +23,7 @@
   "author": "Mondiro",
   "build": {
     "appId": "com.mondiro.spinepreview",
-    "productName": "Spine Preview",
+    "productName": "M Spine Preview",
     "copyright": "Powered by Mondiro",
     "directories": {
       "output": "dist",
@@ -74,7 +74,8 @@
         }
       ],
       "artifactName": "SpinePreview-${version}-portable.${ext}",
-      "icon": "build/icon.ico"
+      "icon": "build/icon.ico",
+      "executableName": "Spine Preview"
     },
     "nsis": {
       "artifactName": "SpinePreview-${version}-setup.${ext}",
@@ -83,7 +84,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Spine Preview"
+      "shortcutName": "M Spine Preview"
     },
     "portable": {
       "artifactName": "SpinePreview-${version}-portable.${ext}",

@@ -4,6 +4,10 @@ Ghi chú trên trang Releases của GitHub (app không hiện nội dung này).
 - Bên dưới ghi các dòng mô tả thay đổi.
 Nếu tiêu đề không khớp version hoặc chưa có nội dung, GitHub sẽ không build bản mới.
 -->
+# v2.20.1
+- Đổi tên app thành M Spine Preview, key và cài đặt cũ giữ nguyên
+- App chỉ kiểm tra bản mới khi bạn bấm nút kiểm tra cập nhật, không tự hiện thông báo
+
 # v2.20.0
 - Bỏ bảng thông báo khi có bản mới, chỉ còn nút Cập nhật trên thanh tiêu đề
 

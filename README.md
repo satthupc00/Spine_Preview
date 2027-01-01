@@ -1,4 +1,4 @@
-# Mondiro Spine Preview
+# M Spine Preview
 
 **Phiên bản:** 2.9.0 · **Tác giả:** Mondiro
 

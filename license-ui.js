@@ -40,7 +40,7 @@
   const lockOverlay = el('div', { id: 'lock-overlay' }, [
     el('div', { class: 'lock-card' }, [
       el('img', { class: 'lock-logo', src: 'build/icon.png', alt: '' }),
-      el('div', { class: 'lock-brand' }, [el('span', { class: 'brand-red', text: 'Mondiro' }), el('span', { class: 'brand-white', text: ' Spine Preview' })]),
+      el('div', { class: 'lock-brand' }, [el('span', { class: 'brand-red', text: 'M' }), el('span', { class: 'brand-white', text: ' Spine Preview' })]),
       lockMsg,
       keyForm
     ]),

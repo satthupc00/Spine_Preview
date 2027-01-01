@@ -20,7 +20,7 @@
   const version = ipcRenderer.sendSync('get-app-version');
   document.documentElement.classList.add('electron');
   const nameEl = document.querySelector('.brand-name');
-  if (nameEl) nameEl.title = `Mondiro Spine Preview v${version}`;
+  if (nameEl) nameEl.title = `M Spine Preview v${version}`;
 
   // ---- toast ----
   let toastTimer = null;
@@ -113,7 +113,7 @@
   ipcRenderer.on('update-status', (_e, s) => {
     if (s.version) upd.version = s.version;
     if (s.state === 'available') {
-      // the hourly check reports the same version again after it was downloaded
+      // a later check reports the same version again after it was downloaded
       if (upd.state !== 'ready') { upd.state = 'downloading'; upd.percent = 0; }
     } else if (s.state === 'downloading') {
       upd.state = 'downloading'; upd.percent = s.percent || 0;
@@ -149,18 +149,6 @@
       if (!r.canDownload) toast(`Có bản ${r.version} trên GitHub (bản chạy thử không tự cập nhật)`);
     }
   });
-
-  // initial + hourly "latest" badge
-  const refreshLatest = async () => {
-    if (upd.state !== 'idle') return;
-    try {
-      const latest = await call('check-latest');
-      if (latest === true) { setLatest(true); setUpdBtn('ok', 'đã là bản mới nhất'); }
-      else if (latest === false) setLatest(false);
-    } catch (e) { /* offline: keep state */ }
-  };
-  refreshLatest();
-  setInterval(refreshLatest, 60 * 60 * 1000);
 
   // ---- "Thả để mở" overlay while files are dragged over a drop zone ----
   function wireDropZone(el, label) {
