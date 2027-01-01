@@ -14,7 +14,9 @@ ipcMain.on('get-app-version', e => { e.returnValue = app.getVersion(); });
 if (process.platform === 'win32') {
   app.setAppUserModelId('com.mondiro.spinepreviewpro');
 }
-app.setName('Spine Preview Pro'); // also decides the userData folder
+// Giữ thư mục dữ liệu từ trước khi đổi tên app, để không mất key kích hoạt và cài đặt cũ (KEEP-OLD)
+app.setPath('userData', path.join(app.getPath('appData'), 'Spine Preview Pro')); // KEEP-OLD
+app.setName('M Spine Preview Pro');
 require('./first-run.js').copyFromStandard();
 
 // ---------------------------------------------------------------------------
@@ -100,7 +102,7 @@ function createWindow() {
     y: state.y,
     minWidth: MIN_WIDTH,
     minHeight: MIN_HEIGHT,
-    title: 'Mondiro Spine Preview Pro',
+    title: 'M Spine Preview Pro',
     backgroundColor: '#1F2126',
     // No Windows title bar: the Mondiro header is the title bar (draggable, see .top in
     // styles.css) and the minimize / maximize / close buttons are drawn over its right end in the

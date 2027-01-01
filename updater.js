@@ -1,14 +1,13 @@
 // ---------------------------------------------------------------------------
 // Auto update — installed copies check the "pro" release of this repo (see "publish" in
-// package.json) at startup and every hour. The standard Spine Preview that customers have follows
-// the repo's "latest" release instead (v2.20.0), so nothing published here reaches them. A newer version is downloaded in the background while
+// package.json) only when the user clicks the update button. The standard Spine Preview that customers have follows
+// the repo's "latest" release instead (v2.20.1), so nothing published here reaches them. A newer version is then downloaded while
 // the header update button (ui-shell.js) shows progress; the user clicks it to restart and update,
 // or it installs on the next quit. No OS dialogs.
 // Only works for copies installed with the Setup .exe (NSIS), not the portable .exe.
 // ---------------------------------------------------------------------------
 const { app, ipcMain, net } = require('electron');
 
-const CHECK_EVERY_MS = 60 * 60 * 1000;
 const LATEST_YML = 'https://github.com/satthupc00/Spine_Preview/releases/download/pro/latest.yml';
 
 function compareVersions(a, b) {
@@ -31,13 +30,6 @@ async function fetchLatestVersion() {
     return null;
   }
 }
-
-// true = this copy is the newest release, false = a newer one exists, null = couldn't tell
-// (offline). Reads the same latest.yml the updater uses, so it also works when run with npm start.
-ipcMain.handle('check-latest', async () => {
-  const latest = await fetchLatestVersion();
-  return { result: latest ? compareVersions(app.getVersion(), latest) >= 0 : null };
-});
 
 // "Kiểm tra cập nhật" button. Installed copies ask electron-updater (which then downloads the
 // new version and drives the usual update-status / restart flow); `npm start` only compares.
@@ -84,8 +76,6 @@ function initUpdater(getWindow) {
   ipcMain.on('update-retry', () => autoUpdater.checkForUpdates().catch(() => {}));
 
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
-  setTimeout(check, 3000);
-  setInterval(check, CHECK_EVERY_MS);
 }
 
 module.exports = { initUpdater };

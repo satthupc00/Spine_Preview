@@ -28,7 +28,7 @@
     nokey: 'Nhập key kích hoạt mà Mondiro gửi cho bạn để bắt đầu dùng app.',
     invalid: 'Key không đúng. Kiểm tra lại hoặc liên hệ Mondiro.',
     revoked: 'Key của máy này đã bị thu hồi. Liên hệ Mondiro nếu cần dùng tiếp.',
-    notpro: 'Key này dùng cho bản Mondiro Spine Preview thường, chưa được mở bản Pro. Liên hệ Mondiro nếu bạn cần dùng bản Pro.',
+    notpro: 'Key này dùng cho bản M Spine Preview thường, chưa được mở bản Pro. Liên hệ Mondiro nếu bạn cần dùng bản Pro.',
     offline: 'Không kết nối được để kiểm tra key. Hãy kiểm tra mạng rồi thử lại.',
     full: 'Key này đã dùng đủ số máy cho phép, không đăng nhập thêm máy này được. Liên hệ Mondiro để gỡ bớt máy cũ.'
   };
@@ -41,7 +41,7 @@
   const lockOverlay = el('div', { id: 'lock-overlay' }, [
     el('div', { class: 'lock-card' }, [
       el('img', { class: 'lock-logo', src: 'build/icon.png', alt: '' }),
-      el('div', { class: 'lock-brand' }, [el('span', { class: 'brand-red', text: 'Mondiro' }), el('span', { class: 'brand-white', text: ' Spine Preview Pro' })]),
+      el('div', { class: 'lock-brand' }, [el('span', { class: 'brand-red', text: 'M' }), el('span', { class: 'brand-white', text: ' Spine Preview Pro' })]),
       lockMsg,
       keyForm
     ]),

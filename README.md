@@ -1,14 +1,14 @@
-# Mondiro Spine Preview Pro
+# M Spine Preview Pro
 
 **Tác giả:** Mondiro
 
 ## Hai bản app trong cùng repo
 
-| | Spine Preview | Spine Preview Pro |
+| | M Spine Preview | M Spine Preview Pro |
 |---|---|---|
 | Dành cho | Khách hàng | Mondiro và người được chọn |
-| Phiên bản | Dừng ở **2.20.0** | Cập nhật tiếp, từ **3.0.0** |
-| File cài | Release **v2.20.0** (nhãn *Latest*) | Release **pro** (nhãn *Pre-release*) |
+| Phiên bản | Dừng ở **2.20.1** | Cập nhật tiếp, từ **3.0.0** |
+| File cài | Release **v2.20.1** (nhãn *Latest*) | Release **pro** (nhãn *Pre-release*) |
 | Key | Mọi key đang hoạt động | Chỉ key được bật "Được dùng bản Pro" |
 
 Hai app cài song song được trên cùng một máy.
@@ -24,7 +24,7 @@ Công cụ desktop (Windows) để xem trước và xuất animation từ **Spin
 - **Loop / Loop Locally**: mỗi layer tự lặp danh sách anim của nó (giống prefab trong engine game)
 - Thanh scrub có nút Play/Stop, hiển thị thời gian theo **Frame** hoặc **Giây**
 - Quét chọn, reset khung nhìn
-- **Tự động cập nhật**: có bản mới là app tự tải, bấm nút **Cập nhật** trên thanh tiêu đề để lên bản mới
+- **Cập nhật trong app**: bấm nút kiểm tra cập nhật trên thanh tiêu đề, có bản mới thì app tải rồi bấm **Cập nhật** để cài
 - **Key kích hoạt + bảng Admin**: cấp, thu hồi, xóa quyền dùng app của từng người
 
 ## Cấu trúc thư mục

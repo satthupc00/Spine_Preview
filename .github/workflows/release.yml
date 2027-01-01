@@ -1,7 +1,7 @@
-# Builds the Spine Preview Pro installer and publishes it whenever the version in package.json
+# Builds the M Spine Preview Pro installer and publishes it whenever the version in package.json
 # changes on main. Everything goes into ONE rolling pre-release tagged "pro"; installed Pro apps read
 # latest.yml from there. It must stay a pre-release: the standard Spine Preview that customers have
-# follows the repo's "latest" release (v2.20.0), and a pre-release can never become "latest".
+# follows the repo's "latest" release (v2.20.1), and a pre-release can never become "latest".
 name: Release Pro
 
 on:
@@ -59,7 +59,7 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           set -e
-          TITLE="Spine Preview Pro v$VERSION"
+          TITLE="M Spine Preview Pro v$VERSION"
           if gh release view pro > /dev/null 2>&1; then
             gh release edit pro --prerelease --title "$TITLE" --notes-file build/release-notes.md
           else
