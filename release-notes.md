@@ -4,6 +4,9 @@ Ghi chú trên trang Releases của GitHub (app không hiện nội dung này).
 - Bên dưới ghi các dòng mô tả thay đổi.
 Nếu tiêu đề không khớp version hoặc chưa có nội dung, GitHub sẽ không build bản mới.
 -->
+# v3.1.2
+- Tự tạo lại shortcut trong Start Menu nếu bị mất, để gõ tên app là tìm ra
+
 # v3.1.1
 - Đổi tên app thành M Spine Preview Pro, key và cài đặt cũ giữ nguyên
 - App chỉ kiểm tra bản mới khi bạn bấm nút kiểm tra cập nhật, không tự hiện thông báo
